@@ -167,18 +167,18 @@ actionsHelp()
 		  Built-in Actions:
 		    add "THING I NEED TO DO +project @context"
 		    a "THING I NEED TO DO +project @context"
-		      Adds THING I NEED TO DO to your todo.txt file on its own line.
+		      Adds THING I NEED TO DO to your todo.md file on its own line.
 		      Project and context notation optional.
 		      Quotes optional.
 
 		    addm "FIRST THING I NEED TO DO +project1 @context
 		    SECOND THING I NEED TO DO +project2 @context"
-		      Adds FIRST THING I NEED TO DO to your todo.txt on its own line and
-		      Adds SECOND THING I NEED TO DO to you todo.txt on its own line.
+		      Adds FIRST THING I NEED TO DO to your todo.md on its own line and
+		      Adds SECOND THING I NEED TO DO to you todo.md on its own line.
 		      Project and context notation optional.
 
 		    addto DEST "TEXT TO ADD"
-		      Adds a line of text to any file located in the todo.txt directory.
+		      Adds a line of text to any file located in the todo.md directory.
 		      For example, addto inbox.txt "decide about vacation"
 
 		    append NR "TEXT TO APPEND"
@@ -187,28 +187,28 @@ actionsHelp()
 		      Quotes optional.
 
 		    archive
-		      Moves all done tasks from todo.txt to done.txt and removes blank lines.
+		      Moves all done tasks from todo.md to done.md and removes blank lines.
 
 		    command [ACTIONS]
 		      Runs the remaining arguments using only todo.sh builtins.
 		      Will not call any .todo.actions.d scripts.
 
 		    deduplicate
-		      Removes duplicate lines from todo.txt.
+		      Removes duplicate lines from todo.md.
 
 		    del NR [TERM]
 		    rm NR [TERM]
-		      Deletes the task on line NR in todo.txt.
+		      Deletes the task on line NR in todo.md.
 		      If TERM specified, deletes only TERM from the task.
 
 		    depri NR [NR ...]
 		    dp NR [NR ...]
 		      Deprioritizes (removes the priority) from the task(s)
-		      on line NR in todo.txt.
+		      on line NR in todo.md.
 
 		    done NR [NR ...]
 		    do NR [NR ...]
-		      Marks task(s) on line NR as done in todo.txt.
+		      Marks task(s) on line NR as done in todo.md.
 
 		    help [ACTION...]
 		      Display help about usage, options, built-in and add-on actions,
@@ -225,14 +225,14 @@ actionsHelp()
 		      TERM(s) are grep-style basic regular expressions; for literal matching,
 		      put a single backslash before any [ ] \ $ * . ^ and enclose the entire
 		      TERM in single quotes, or use double backslashes and extra shell-quoting.
-		      If no TERM specified, lists entire todo.txt.
+		      If no TERM specified, lists entire todo.md.
 
 		    listall [TERM...]
 		    lsa [TERM...]
-		      Displays all the lines in todo.txt AND done.txt that contain TERM(s)
+		      Displays all the lines in todo.md AND done.md that contain TERM(s)
 		      sorted by priority with line numbers.  Hides all tasks that
 		      contain TERM(s) preceded by a minus sign (i.e. -TERM).  If no
-		      TERM specified, lists entire todo.txt AND done.txt
+		      TERM specified, lists entire todo.md AND done.md
 		      concatenated and sorted.
 
 		    listaddons
@@ -240,16 +240,16 @@ actionsHelp()
 
 		    listcon [TERM...]
 		    lsc [TERM...]
-		      Lists all the task contexts that start with the @ sign in todo.txt.
+		      Lists all the task contexts that start with the @ sign in todo.md.
 		      If TERM specified, considers only tasks that contain TERM(s).
 
 		    listfile [SRC [TERM...]]
 		    lf [SRC [TERM...]]
-		      Displays all the lines in SRC file located in the todo.txt directory,
+		      Displays all the lines in SRC file located in the todo.md directory,
 		      sorted by priority with line numbers.  If TERM specified, lists
 		      all lines that contain TERM(s) in SRC file.  Hides all tasks that
 		      contain TERM(s) preceded by a minus sign (i.e. -TERM).
-		      Without any arguments, the names of all text files in the todo.txt
+		      Without any arguments, the names of all text files in the todo.md
 		      directory are listed.
 
 		    listpri [PRIORITIES] [TERM...]
@@ -264,7 +264,7 @@ actionsHelp()
 		    listproj [TERM...]
 		    lsprj [TERM...]
 		      Lists all the projects (terms that start with a + sign) in
-		      todo.txt.
+		      todo.md.
 		      If TERM specified, considers only tasks that contain TERM(s).
 
 		    move NR DEST [SRC]
@@ -272,7 +272,7 @@ actionsHelp()
 		      Moves the line NR from source text file (SRC) to destination text file (DEST).
 		      Both source and destination file must be located in the directory defined
 		      in the configuration directory.  When SRC is not defined
-		      it's by default todo.txt.
+		      it's by default todo.md.
 
 		    prepend NR "TEXT TO PREPEND"
 		    prep NR "TEXT TO PREPEND"
@@ -457,11 +457,16 @@ replaceOrPrepend()
     input=$*
   fi
 
-  # Retrieve existing priority and prepended date
+  # Retrieve the existing checkbox marker, priority and prepended date.
+  # priAndDateExpr parses bare task text (the user's replacement input, which
+  # carries no checkbox); fileExpr also skips the todo.md checkbox marker at the
+  # start of a stored task (group \1 = checkbox, \2 = priority, \3 = date).
   local -r priAndDateExpr='^\((.) \)\{0,1\}\([0-9]\{2,4\}-[0-9]\{2\}-[0-9]\{2\} \)\{0,1\}'
-  originalPriority=$(sed -e "$item!d" -e "${item}s/${priAndDateExpr}.*/\\1/" "$TODO_FILE")
+  local -r fileExpr='^\(- \[[ xX]\] \)\{0,1\}\((.) \)\{0,1\}\([0-9]\{2,4\}-[0-9]\{2\}-[0-9]\{2\} \)\{0,1\}'
+  originalPrefix=$(sed -e "$item!d" -e "${item}s/${fileExpr}.*/\\1/" "$TODO_FILE")
+  originalPriority=$(sed -e "$item!d" -e "${item}s/${fileExpr}.*/\\2/" "$TODO_FILE")
   priority="$originalPriority"
-  originalPrepdate=$(sed -e "$item!d" -e "${item}s/${priAndDateExpr}.*/\\2/" "$TODO_FILE")
+  originalPrepdate=$(sed -e "$item!d" -e "${item}s/${fileExpr}.*/\\3/" "$TODO_FILE")
   prepdate="$originalPrepdate"
   if [ "$action" = "replace" ]; then
     replacementPrepdate="$(echo "$input"|sed -e "s/${priAndDateExpr}.*/\\2/")"
@@ -479,11 +484,14 @@ replaceOrPrepend()
     input="$(echo "$input"|sed -e "s/${priAndDateExpr}//")"
   fi
 
-  # Temporarily remove any existing priority and prepended date, perform the
-  # change (replace/prepend) and re-insert the existing priority and prepended
-  # date again.
+  # Temporarily remove the checkbox, any existing priority and prepended date,
+  # perform the change (replace/prepend) and re-insert the checkbox, priority
+  # and prepended date again.
   cleaninput "for sed"
-  sed -i.bak -e "$item s/^${originalPriority}${originalPrepdate}//" -e "$item s|^.*|${priority}${prepdate}${input}${backref}|" "$TODO_FILE"
+  # Strip the leading checkbox/priority/date via the regex (the captured prefix
+  # contains "[ ]", which is a character class if reused as a pattern), then
+  # re-insert the preserved checkbox, priority and date around the new text.
+  sed -i.bak -e "$item s/${fileExpr}//" -e "$item s|^.*|${originalPrefix}${priority}${prepdate}${input}${backref}|" "$TODO_FILE"
   if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
     getNewtodo "$item"
     case "$action" in
@@ -784,8 +792,8 @@ fi
     || echo "$TODOTXT_PRIORITY_ON_ADD" | grep -q "^[A-Z]$" \
     || die "TODOTXT_PRIORITY_ON_ADD should be a capital letter from A to Z (it is now \"$TODOTXT_PRIORITY_ON_ADD\")."
 
-[ -z "$TODO_FILE" ] && TODO_FILE="$TODO_DIR/todo.txt"
-[ -z "$DONE_FILE" ] && DONE_FILE="$TODO_DIR/done.txt"
+[ -z "$TODO_FILE" ] && TODO_FILE="$TODO_DIR/todo.md"
+[ -z "$DONE_FILE" ] && DONE_FILE="$TODO_DIR/done.md"
 [ -z "$REPORT_FILE" ] && REPORT_FILE="$TODO_DIR/report.txt"
 
 [ -f "$TODO_FILE" ] || [ -c "$TODO_FILE" ] || : > "$TODO_FILE"
@@ -826,6 +834,10 @@ _addto()
             input=$(echo -n "($TODOTXT_PRIORITY_ON_ADD) "; echo "$input")
         fi
     fi
+    # todo.md: every task is a GFM checklist item. Prepend the open-task
+    # checkbox after priority/date processing so their ^-anchored regexes
+    # above keep matching the bare task text.
+    input="- [ ] $input"
     fixMissingEndOfLine "$file"
     echo "$input" >> "$file"
     if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
@@ -880,9 +892,9 @@ _list()
     elif [ -f "$FILE" ]; then
         # Path relative to current working directory
         src="$FILE"
-    elif [ -f "$TODO_DIR/${FILE}.txt" ]; then
+    elif [ -f "$TODO_DIR/${FILE}.md" ]; then
         # Path relative to todo.sh directory, missing file extension
-        src="$TODO_DIR/${FILE}.txt"
+        src="$TODO_DIR/${FILE}.md"
     else
         die "TODO: File $FILE does not exist."
     fi
@@ -965,9 +977,9 @@ _format()
             }
             {
                 clr = ""
-                if (match($0, /^[0-9]+ x /)) {
+                if (match($0, /^[0-9]+ - \[[xX]\] /)) {
                     clr = highlight("COLOR_DONE")
-                } else if (match($0, /^[0-9]+ \([A-Z]\) /)) {
+                } else if (match($0, /^[0-9]+ - \[ \] \([A-Z]\) /)) {
                     clr = highlight("PRI_" substr($0, RSTART + RLENGTH - 3, 1))
                     clr = (clr ? clr : highlight("PRI_X"))
                     if (ENVIRON["HIDE_PRIORITY_SUBSTITUTION"] != "") {
@@ -1165,9 +1177,9 @@ case $action in
 "archive")
     # defragment blank lines
     sed -i.bak -e '/./!d' "$TODO_FILE"
-    if grep "^x " "$TODO_FILE" >> "$DONE_FILE"; then
-	[ "$TODOTXT_VERBOSE" -gt 0 ] && grep "^x " "$TODO_FILE"   
-        sed -i.bak '/^x /d' "$TODO_FILE"
+    if grep "^- \[x\] " "$TODO_FILE" >> "$DONE_FILE"; then
+	[ "$TODOTXT_VERBOSE" -gt 0 ] && grep "^- \[x\] " "$TODO_FILE"
+        sed -i.bak '/^- \[x\] /d' "$TODO_FILE"
         if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
             echo "TODO: $TODO_FILE archived."
         fi
@@ -1202,7 +1214,7 @@ case $action in
         fi
     else
         sed -i.bak \
-            -e "${item}s/^\((.) \)\{0,1\} *$3 */\1/g" \
+            -e "${item}s/^\(- \[[ xX]\] \)\{0,1\}\((.) \)\{0,1\} *$3 */\1\2/g" \
             -e "${item}s/ *$3 *\$//g" \
             -e "${item}s/  *$3 */ /g" \
             -e "${item}s/ *$3  */ /g" \
@@ -1232,8 +1244,8 @@ case $action in
     for item in ${*//,/ }; do
         getTodo "$item"
 
-	if [[ "$todo" = \(?\)\ * ]]; then
-	    sed -i.bak -e "${item}s/^(.) //" "$TODO_FILE"
+	if [[ "$todo" = "- [ ] "\(?\)\ * ]]; then
+	    sed -i.bak -e "${item}s/^\(- \[ \] \)(.) /\1/" "$TODO_FILE"
 	    if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
 		getNewtodo "$item"
 		echo "$item $newtodo"
@@ -1260,11 +1272,12 @@ case $action in
         getTodo "$item"
 
         # Check if this item has already been done
-        if [ "${todo:0:2}" != "x " ]; then
+        if [ "${todo:0:6}" != "- [x] " ]; then
             now=$(date '+%Y-%m-%d')
-            # remove priority once item is done
-            sed -i.bak "${item}s/^(.) //" "$TODO_FILE"
-            sed -i.bak "${item}s|^|x $now |" "$TODO_FILE"
+            # remove priority once item is done (kept after the open checkbox)
+            sed -i.bak "${item}s/^\(- \[ \] \)(.) /\1/" "$TODO_FILE"
+            # check the box and insert the completion date after the marker
+            sed -i.bak "${item}s|^- \[ \] |- [x] $now |" "$TODO_FILE"
             if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
                 getNewtodo "$item"
                 echo "$item $newtodo"
@@ -1338,8 +1351,8 @@ case $action in
 "listfile" | "lf")
     shift  # Was listfile, next $1 is file name
     if [ $# -eq 0 ]; then
-        [ "$TODOTXT_VERBOSE" -gt 0 ] && echo "Files in the todo.txt directory:"
-        cd -- "$TODO_DIR" && ls -1 -- *.txt
+        [ "$TODOTXT_VERBOSE" -gt 0 ] && echo "Files in the todo.md directory:"
+        cd -- "$TODO_DIR" && ls -1 -- *.md
     else
         FILE="$1"
         shift  # Was filename; next $1 is first search term
@@ -1362,7 +1375,7 @@ case $action in
     shift # was "listpri", new $1 is priority to list or first TERM
 
     pri=$(set -o pipefail; printf "%s\n" "$1" | grep '^\([A-Za-z]\|[A-Za-z]-[A-Za-z]\|[A-Z][A-Z-]*[A-Z]\)$' | tr '[:lower:]' '[:upper:]') && shift || pri="A-Z"
-    post_filter_command="${post_filter_command:-}${post_filter_command:+ | }grep '^ *[0-9]\+ ([${pri}]) '"
+    post_filter_command="${post_filter_command:-}${post_filter_command:+ | }grep '^ *[0-9]\+ - \[ \] ([${pri}]) '"
     _list "$TODO_FILE" "$@"
     ;;
 
@@ -1421,12 +1434,12 @@ note: PRIORITY must be anywhere from A to Z."
         getTodo "$item"
 
         oldpri=
-        if [[ "$todo" = \(?\)\ * ]]; then
-            oldpri=${todo:1:1}
+        if [[ "$todo" = "- [ ] "\(?\)\ * ]]; then
+            oldpri=${todo:7:1}
         fi
 
         if [ "$oldpri" != "$newpri" ]; then
-            sed -i.bak -e "${item}s/^(.) //" -e "${item}s/^/($newpri) /" "$TODO_FILE"
+            sed -i.bak -e "${item}s/^\(- \[ \] \)(.) /\1/" -e "${item}s/^\(- \[ \] \)/\1($newpri) /" "$TODO_FILE"
         fi
         if [ "$TODOTXT_VERBOSE" -gt 0 ]; then
             getNewtodo "$item"
